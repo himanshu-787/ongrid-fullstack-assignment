@@ -107,6 +107,7 @@ npm run build
 
 | Method | Endpoint | Description |
 |---|---|---|
+| `GET` | `/` | Service status and available API endpoints |
 | `GET` | `/api/health` | Health & DB readiness check (`SELECT 1`) |
 | `GET` | `/api/categories` | List all categories ordered by name |
 | `POST` | `/api/categories` | Create category (`{ "name": "Food" }`) |
