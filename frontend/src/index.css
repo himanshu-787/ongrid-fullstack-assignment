@@ -24,6 +24,9 @@ h2 {
   color: #8b98a5;
   font-weight: 600;
 }
+.card > h2:first-child {
+  margin-top: 0;
+}
 .card {
   background: #1a1f26;
   border-radius: 12px;
@@ -46,6 +49,12 @@ select {
   width: 100%;
   max-width: 280px;
 }
+input:focus,
+select:focus,
+button:focus-visible {
+  outline: 2px solid #1d9bf0;
+  outline-offset: 2px;
+}
 button {
   background: #1d9bf0;
   color: #fff;
@@ -55,19 +64,26 @@ button {
   cursor: pointer;
   font-weight: 600;
 }
-button:hover {
+button:hover:not(:disabled) {
   background: #1a8cd8;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 button.danger {
   background: #f4212e;
 }
-button.danger:hover {
+button.danger:hover:not(:disabled) {
   background: #d91f2a;
 }
 button.ghost {
   background: transparent;
   border: 1px solid #38444d;
   color: #e7e9ea;
+}
+button.ghost:hover:not(:disabled) {
+  background: #252c35;
 }
 .row {
   display: flex;
@@ -81,6 +97,10 @@ label {
   font-size: 0.75rem;
   color: #8b98a5;
   margin-bottom: 0.25rem;
+}
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
 }
 table {
   width: 100%;
@@ -115,4 +135,54 @@ th {
 .chart-wrap {
   height: 280px;
   width: 100%;
+}
+.cat-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.cat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: #0f1419;
+  border: 1px solid #38444d;
+  border-radius: 999px;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.85rem;
+}
+.cat-remove {
+  background: transparent;
+  color: #8b98a5;
+  padding: 0 0.2rem;
+  font-size: 1rem;
+  line-height: 1;
+  border-radius: 999px;
+}
+.cat-remove:hover:not(:disabled) {
+  background: transparent;
+  color: #f4212e;
+}
+.summary-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  margin: 0.25rem 0 0.75rem;
+}
+.summary-row p {
+  margin: 0;
+}
+
+@media (max-width: 600px) {
+  #root {
+    padding: 1rem;
+  }
+  .row > div {
+    flex: 1 1 100%;
+  }
+  input,
+  select {
+    max-width: 100%;
+  }
 }
