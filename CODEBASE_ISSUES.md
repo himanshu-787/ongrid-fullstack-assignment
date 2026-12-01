@@ -2,12 +2,12 @@
 
 ## Issue Counting Methodology
 To keep the reported issue count strictly accurate and defensible during evaluation, findings are separated into four distinct categories:
-1. **Confirmed Bugs (10):** Defective behaviors directly verifiable in the source code that break core functionality, corrupt data, or cause HTTP 500 / UI failures.
-2. **Potential Bugs & Edge Cases (5):** Conditions that fail under specific boundary inputs, timezones, or connection settings.
+1. **Confirmed Bugs (12):** Defective behaviors directly verifiable in the source code and/or reproduced during baseline runtime that break core functionality, corrupt data, or cause HTTP 500 / startup failures.
+2. **Potential Bugs & Edge Cases (4):** Conditions that fail under specific boundary inputs or timezones.
 3. **Code Quality & UX/Accessibility Improvements (6):** Deprecated APIs, missing error/loading states, missing `<label htmlFor>` associations, and responsive layout gaps.
-4. **Security & Configuration Concerns (4):** Hardcoded `debug=True`, unencoded DB credentials in URI, wildcard CORS, and unguarded `SECRET_KEY` fallback.
+4. **Security & Configuration Concerns (3):** Hardcoded `debug=True`, wildcard CORS, and unguarded `SECRET_KEY` fallback.
 
-**Confirmed Bug Count (baseline audit):** **10** (to be cross-verified live in Phase 3 baseline run).
+**Confirmed Bug Count:** **12** (10 identified during static audit + 2 reproduced live during Phase 3 baseline startup against MySQL 8.0).
 
 ---
 
@@ -126,15 +126,36 @@ To keep the reported issue count strictly accurate and defensible during evaluat
 - **Severity:** High
 - **Verification method:** API tests for malformed `category_id`, `amount`, and `expense_date`.
 
+### BUG-11: Missing `cryptography` package in `backend/requirements.txt` breaks MySQL 8.0 connection
+- **File & Location:** [`backend/requirements.txt`](backend/requirements.txt#L1-L5)
+- **Description:** `pymysql==1.1.0` is listed without `cryptography`. MySQL 8.0 uses `caching_sha2_password` by default, which causes PyMySQL to raise `RuntimeError: 'cryptography' package is required for sha256_password or caching_sha2_password auth methods` during connection.
+- **Why it is a problem:** Installing only `requirements.txt` on a fresh environment fails to connect to MySQL 8.0.
+- **Steps to reproduce:** Create a fresh venv, `pip install -r backend/requirements.txt`, and connect to MySQL 8.0 via PyMySQL.
+- **Expected behavior:** Installing `requirements.txt` includes all packages required by PyMySQL to authenticate against MySQL 8.0.
+- **Actual behavior:** Fails with `RuntimeError: 'cryptography' package is required for sha256_password or caching_sha2_password auth methods`.
+- **Proposed solution:** Add `cryptography` to `backend/requirements.txt`.
+- **Severity:** High (Blocker)
+- **Verification method:** Reproduced live during Phase 3 setup; resolved after installing `cryptography`.
+
+### BUG-12: Unescaped database credentials in `Config.SQLALCHEMY_DATABASE_URI` break connections with special characters
+- **File & Location:** [`backend/config.py`](backend/config.py#L9-L15)
+- **Description:** `MYSQL_USER` and `MYSQL_PASSWORD` are interpolated directly into `mysql+pymysql://{user}:{password}@{host}:{port}/{db}` without URL encoding (`urllib.parse.quote_plus`).
+- **Why it is a problem:** Any `@`, `:`, `/`, `#`, or `%` character in the MySQL password corrupts URI parsing. During Phase 3 baseline startup, SQLAlchemy split the URI at `@` in the password and tried to connect to an invalid hostname (`1@127.0.0.1`), failing with `OperationalError (2003) / socket.gaierror`.
+- **Steps to reproduce:** Set a `MYSQL_PASSWORD` containing `@` in `backend/.env` and import `backend/app.py`.
+- **Expected behavior:** Special characters in `MYSQL_USER` / `MYSQL_PASSWORD` are safely percent-encoded so SQLAlchemy connects to `127.0.0.1`.
+- **Actual behavior:** Connection fails with `Can't connect to MySQL server on '... @127.0.0.1' ([Errno 11003] getaddrinfo failed)`.
+- **Proposed solution:** Encode `MYSQL_USER` and `MYSQL_PASSWORD` via `urllib.parse.quote_plus` (or `sqlalchemy.engine.URL.create(...)`).
+- **Severity:** High (Blocker)
+- **Verification method:** Reproduced live during Phase 3 baseline run; verify `import app` succeeds with special-character passwords once fixed.
+
 ---
 
 ## 2. Potential Bugs & Edge Cases
 
-1. **POT-01 (`backend/requirements.txt` + MySQL 8.0 Auth):** `pymysql==1.1.0` requires the `cryptography` package when connecting to MySQL 8.0 accounts using `caching_sha2_password` or `sha256_password`. Without `cryptography` in `requirements.txt`, startup may fail with `RuntimeError: 'cryptography' package is required`. *(To verify in Phase 3)*
-2. **POT-02 (`frontend/src/App.jsx#L105-L107`):** `new Date().toISOString().slice(0, 10)` uses UTC instead of local date. In timezones ahead of UTC (e.g. IST `+05:30` between 00:00 and 05:29), omitting the date submits yesterday's date.
-3. **POT-03 (`frontend/src/App.jsx#L129-L134`):** Deleting the last expense on `page > 1` leaves `page` pointing past `totalPages`, showing an empty page (`Page 2 / 1`).
-4. **POT-04 (`backend/app.py#L110-L117`):** `DELETE /api/expenses/<eid>` returns `200 {"ok": True}` even if the expense was already soft-deleted (`is_deleted == 1`), rather than `404`.
-5. **POT-05 (`backend/app.py#L53-L54`):** Passing non-numeric query params `?page=abc` or `page=0` or `per_page=-1` causes `ValueError` (500) or invalid SQL `OFFSET`.
+1. **POT-01 (`frontend/src/App.jsx#L105-L107`):** `new Date().toISOString().slice(0, 10)` uses UTC instead of local date. In timezones ahead of UTC (e.g. IST `+05:30` between 00:00 and 05:29), omitting the date submits yesterday's date.
+2. **POT-02 (`frontend/src/App.jsx#L129-L134`):** Deleting the last expense on `page > 1` leaves `page` pointing past `totalPages`, showing an empty page (`Page 2 / 1`).
+3. **POT-03 (`backend/app.py#L110-L117`):** `DELETE /api/expenses/<eid>` returns `200 {"ok": True}` even if the expense was already soft-deleted (`is_deleted == 1`), rather than `404`.
+4. **POT-04 (`backend/app.py#L53-L54`):** Passing non-numeric query params `?page=abc` or `page=0` or `per_page=-1` causes `ValueError` (500) or invalid SQL `OFFSET`.
 
 ---
 
@@ -152,6 +173,5 @@ To keep the reported issue count strictly accurate and defensible during evaluat
 ## 4. Security & Configuration Concerns
 
 1. **SEC-01 (`backend/app.py#L180`):** `app.run(..., debug=True)` is hardcoded; Werkzeug debugger must not be enabled unconditionally in non-dev environments.
-2. **SEC-02 (`backend/config.py#L9-L15`):** `MYSQL_USER` and `MYSQL_PASSWORD` are interpolated directly into `SQLALCHEMY_DATABASE_URI` without URL encoding (`urllib.parse.quote_plus`), risking URI breakage or injection if credentials contain special characters (`@`, `:`, `/`, `#`).
-3. **SEC-03 (`backend/app.py#L18`):** `CORS(app)` permits all origins unconditionally instead of reading allowed origins from environment configuration with safe local defaults.
-4. **SEC-04 (`backend/config.py#L8`):** `SECRET_KEY` falls back to `"dev"` silently without environment awareness.
+2. **SEC-02 (`backend/app.py#L18`):** `CORS(app)` permits all origins unconditionally instead of reading allowed origins from environment configuration with safe local defaults.
+3. **SEC-03 (`backend/config.py#L8`):** `SECRET_KEY` falls back to `"dev"` silently without environment awareness.
