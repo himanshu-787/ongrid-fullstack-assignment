@@ -459,10 +459,10 @@ index 0000000..f37aac9
 +## Known Issues
 +- None remaining in application code; all 12 confirmed bugs are resolved and verified.
 diff --git a/README.md b/README.md
-index c7bf76c..7e7379c 100644
+index c7bf76c..3f34ca5 100644
 --- a/README.md
 +++ b/README.md
-@@ -1,23 +1,135 @@
+@@ -1,23 +1,136 @@
 -## Assignment submission guidelines
 +# Personal Expense Tracker — OnGrid Full Stack Developer Intern Assignment
  
@@ -587,6 +587,7 @@ index c7bf76c..7e7379c 100644
 +
 +| Method | Endpoint | Description |
 +|---|---|---|
++| `GET` | `/` | Service status and available API endpoints |
 +| `GET` | `/api/health` | Health & DB readiness check (`SELECT 1`) |
 +| `GET` | `/api/categories` | List all categories ordered by name |
 +| `POST` | `/api/categories` | Create category (`{ "name": "Food" }`) |
