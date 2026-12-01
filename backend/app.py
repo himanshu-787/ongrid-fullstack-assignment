@@ -16,6 +16,11 @@ from models import Category, Expense, db
 MAX_EXPENSE_AMOUNT = Decimal("9999999999.99")
 
 
+def _json_object():
+    data = request.get_json(silent=True)
+    return data if isinstance(data, dict) else {}
+
+
 def _parse_positive_int(raw_value, field_name, default=None, max_value=None):
     if raw_value is None:
         return default
@@ -106,7 +111,7 @@ def create_app(test_config=None):
 
     @app.route("/api/categories", methods=["POST"])
     def create_category():
-        data = request.get_json(silent=True) or {}
+        data = _json_object()
         raw_name = data.get("name")
         if not isinstance(raw_name, str):
             return jsonify({"error": "name required"}), 400
@@ -195,7 +200,7 @@ def create_app(test_config=None):
 
     @app.route("/api/expenses", methods=["POST"])
     def create_expense():
-        data = request.get_json(silent=True) or {}
+        data = _json_object()
         raw_cat_id = data.get("category_id")
         raw_amount = data.get("amount")
         raw_desc = data.get("description") or ""

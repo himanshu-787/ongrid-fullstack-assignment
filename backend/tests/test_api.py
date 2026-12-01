@@ -140,6 +140,10 @@ def test_expenses_pagination_and_soft_delete_filtering(client):
     assert page1["items"][0]["description"] == "Item 10"
     assert all(item["id"] != ids[-1] for item in page1["items"])
 
+    # Non-dict JSON payloads return 400 cleanly instead of AttributeError 500
+    assert client.post("/api/categories", json=["Food"]).status_code == 400
+    assert client.post("/api/expenses", json=["bad"]).status_code == 400
+
     # Invalid pagination parameters return 400
     assert client.get("/api/expenses?page=0").status_code == 400
     assert client.get("/api/expenses?page=abc").status_code == 400
