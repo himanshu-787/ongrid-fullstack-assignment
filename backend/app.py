@@ -99,6 +99,22 @@ def create_app(test_config=None):
         db.session.rollback()
         return jsonify({"error": "internal server error"}), 500
 
+    @app.route("/", methods=["GET"])
+    def index():
+        return jsonify(
+            {
+                "service": "Expense Tracker API",
+                "status": "running",
+                "health": "/api/health",
+                "endpoints": [
+                    "/api/categories",
+                    "/api/expenses",
+                    "/api/reports/monthly",
+                    "/api/reports/monthly-trend",
+                ],
+            }
+        )
+
     @app.route("/api/health", methods=["GET"])
     def health():
         db.session.execute(text("SELECT 1"))

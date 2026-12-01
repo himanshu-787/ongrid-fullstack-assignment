@@ -33,6 +33,10 @@ def client():
 
 
 def test_health_endpoint(client):
+    root_res = client.get("/")
+    assert root_res.status_code == 200
+    assert root_res.get_json()["service"] == "Expense Tracker API"
+
     res = client.get("/api/health")
     assert res.status_code == 200
     assert res.get_json() == {"status": "ok"}
