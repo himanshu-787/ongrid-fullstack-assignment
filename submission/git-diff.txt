@@ -773,10 +773,10 @@ index ee5e120..69aab45 100644
 +CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
 +FLASK_DEBUG=false
 diff --git a/backend/app.py b/backend/app.py
-index 0637e9e..a78754f 100644
+index 0637e9e..fcdee8b 100644
 --- a/backend/app.py
 +++ b/backend/app.py
-@@ -1,61 +1,182 @@
+@@ -1,61 +1,198 @@
  """
  Expense Tracker API — Flask + MySQL.
  """
@@ -876,13 +876,29 @@ index 0637e9e..a78754f 100644
 +    @app.errorhandler(405)
 +    def handle_method_not_allowed(_err):
 +        return jsonify({"error": "method not allowed"}), 405
- 
--    with app.app_context():
--        db.create_all()
++
 +    @app.errorhandler(500)
 +    def handle_internal_error(_err):
 +        db.session.rollback()
 +        return jsonify({"error": "internal server error"}), 500
+ 
+-    with app.app_context():
+-        db.create_all()
++    @app.route("/", methods=["GET"])
++    def index():
++        return jsonify(
++            {
++                "service": "Expense Tracker API",
++                "status": "running",
++                "health": "/api/health",
++                "endpoints": [
++                    "/api/categories",
++                    "/api/expenses",
++                    "/api/reports/monthly",
++                    "/api/reports/monthly-trend",
++                ],
++            }
++        )
 +
 +    @app.route("/api/health", methods=["GET"])
 +    def health():
@@ -983,7 +999,7 @@ index 0637e9e..a78754f 100644
          return jsonify(
              {
                  "items": [
-@@ -63,9 +184,11 @@ def create_app():
+@@ -63,9 +200,11 @@ def create_app():
                          "id": e.id,
                          "category_id": e.category_id,
                          "category_name": e.category.name if e.category else "",
@@ -997,7 +1013,7 @@ index 0637e9e..a78754f 100644
                      }
                      for e in rows
                  ],
-@@ -77,31 +200,50 @@ def create_app():
+@@ -77,31 +216,50 @@ def create_app():
  
      @app.route("/api/expenses", methods=["POST"])
      def create_expense():
@@ -1067,7 +1083,7 @@ index 0637e9e..a78754f 100644
                  }
              ),
              201,
-@@ -109,72 +251,123 @@ def create_app():
+@@ -109,72 +267,123 @@ def create_app():
  
      @app.route("/api/expenses/<int:eid>", methods=["DELETE"])
      def delete_expense(eid):
@@ -1202,13 +1218,13 @@ index 0637e9e..a78754f 100644
 +            Expense.expense_date <= range_end,
 +            Expense.is_deleted == 0,
 +        ).all()
- 
++
 +        totals_by_month = {ym: Decimal("0.00") for ym in months}
 +        for exp in rows:
 +            ym = (exp.expense_date.year, exp.expense_date.month)
 +            if ym in totals_by_month:
 +                totals_by_month[ym] += Decimal(str(exp.amount))
-+
+ 
 +        monthly_series = [
 +            {
 +                "month": f"{y}-{m:02d}",
@@ -1365,10 +1381,10 @@ index 27605d0..68c054b 100644
  );
 diff --git a/backend/tests/test_api.py b/backend/tests/test_api.py
 new file mode 100644
-index 0000000..5708eac
+index 0000000..2339996
 --- /dev/null
 +++ b/backend/tests/test_api.py
-@@ -0,0 +1,200 @@
+@@ -0,0 +1,204 @@
 +from datetime import date
 +import os
 +import sys
@@ -1404,6 +1420,10 @@ index 0000000..5708eac
 +
 +
 +def test_health_endpoint(client):
++    root_res = client.get("/")
++    assert root_res.status_code == 200
++    assert root_res.get_json()["service"] == "Expense Tracker API"
++
 +    res = client.get("/api/health")
 +    assert res.status_code == 200
 +    assert res.get_json() == {"status": "ok"}
